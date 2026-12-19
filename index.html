@@ -1,61 +1,41 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <title>PSX Melee Combat</title>
-    <style>
-        body { margin: 0; overflow: hidden; background: #111; font-family: 'Courier New', Courier, monospace; }
-        canvas { display: block; image-rendering: pixelated; /* PSX vibe */ }
-        
-        #ui {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            color: #fff;
-            pointer-events: none;
-            text-shadow: 2px 2px 0 #000;
-        }
-        h1 { margin: 0; font-size: 24px; color: #ffcc00; }
-        p { margin: 5px 0; font-size: 16px; opacity: 0.8; }
-        
-        #crosshair {
-            position: absolute;
-            top: 50%; left: 50%;
-            width: 20px; height: 20px;
-            border: 2px solid rgba(255, 255, 255, 0.5);
-            transform: translate(-50%, -50%);
-            pointer-events: none;
-        }
-        
-        #loading {
-            position: absolute;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            color: white;
-            font-size: 20px;
-            background: rgba(0,0,0,0.8);
-            padding: 20px;
-            border: 2px solid #fff;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-    </style>
-</head>
-<body>
-
-<div id="ui">
-    <h1>MELEE PROTOTYPE</h1>
-    <p>WASD - Движение | ЛКМ - Удар мечом</p>
-    <p>Врагов убито: <span id="score">0</span></p>
-</div>
-
-<div id="crosshair"></div>
-<div id="loading">ЗАГРУЗКА МОДЕЛИ...</div>
-
-<!-- Import maps polyfill -->
-<script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
-
+<meta charset="UTF-8">
+<title>☀ SOLAR MAZE: SWORD</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;overflow:hidden;font-family:'Segoe UI',Tahoma,sans-serif;color:#5a4e3c;user-select:none}
+canvas{display:block;position:absolute;top:0;left:0}
+#ui{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10}
+#crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:4px;height:4px;background:rgba(90,70,40,0.6);border-radius:50%;box-shadow:0 0 4px rgba(255,255,255,0.5)}
+#hud-top{position:absolute;top:15px;left:20px;font-size:13px;text-transform:uppercase;letter-spacing:2px;color:#6b5d4a;line-height:1.6}
+.hl{color:#d4763a;font-weight:bold}
+#hud-bottom{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);text-align:center;font-size:12px;color:#9a8b70;letter-spacing:1px}
+#minimap-container{position:absolute;top:15px;right:15px;border:2px solid #d4c8a8;background:rgba(255,250,240,0.85);padding:4px;border-radius:8px;box-shadow:0 2px 12px rgba(180,160,120,0.3);transition:opacity 0.5s}
+#minimap{image-rendering:pixelated;display:block;border-radius:4px}
+.mm-hidden{opacity:0.15!important;filter:blur(4px)}
+#msg{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font-size:15px;color:#d4763a;text-shadow:0 1px 3px rgba(255,255,255,0.8);opacity:0;transition:opacity 0.3s;text-align:center;letter-spacing:2px;font-weight:600;white-space:pre-line}
+#craft-panel{position:absolute;bottom:60px;left:20px;font-size:11px;color:#8a7b65;line-height:1.7;letter-spacing:1px;opacity:0.8}
+.craft-row{display:flex;align-items:center;gap:6px;margin-top:2px}
+.craft-btn{background:none;border:1px solid #c4b8a0;color:#8a7b65;padding:2px 10px;font-family:inherit;font-size:10px;cursor:pointer;border-radius:12px;pointer-events:all;transition:all 0.2s;letter-spacing:1px}
+.craft-btn:hover:not(:disabled){background:#d4763a;color:#fff;border-color:#d4763a}
+.craft-btn:disabled{opacity:0.3;cursor:default}
+.craft-btn.crafted{border-color:#5aaa5a;color:#5aaa5a;opacity:0.6}
+#weapon-hud{position:absolute;bottom:30px;right:30px;text-align:right;font-family:'Courier New',monospace;color:#4a3b2a}
+#weapon-name{font-size:18px;font-weight:bold;color:#d4763a;line-height:1}
+#weapon-status{font-size:12px;color:#8a7b65;margin-top:4px}
+.screen-overlay{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,248,235,0.97);z-index:100;pointer-events:all}
+#start-screen h1{font-size:46px;color:#d4763a;text-shadow:0 2px 15px rgba(212,118,58,0.3);margin-bottom:10px;letter-spacing:4px;font-weight:300}
+#start-screen .sub{color:#b8a88a;font-size:14px;margin-bottom:40px;letter-spacing:3px;font-weight:300}
+#start-screen .lore{max-width:520px;text-align:center;font-size:14px;line-height:1.9;color:#8a7b65;margin-bottom:40px}
+.btn{background:none;border:2px solid #d4763a;color:#d4763a;padding:12px 40px;font-family:'Segoe UI',sans-serif;font-size:15px;cursor:pointer;letter-spacing:3px;text-transform:uppercase;transition:all 0.3s;pointer-events:all;border-radius:30px;font-weight:600}
+.btn:hover{background:#d4763a;color:#fff;box-shadow:0 4px 20px rgba(212,118,58,0.4)}
+#win-screen{display:none}
+#win-screen h1{font-size:42px;color:#5aaa5a;text-shadow:0 2px 15px rgba(90,170,90,0.3);margin-bottom:20px;letter-spacing:3px;font-weight:300}
+#win-screen p{color:#8a9a7a;margin-bottom:10px;font-size:14px}
+.controls-info{position:absolute;bottom:60px;font-size:11px;color:#c4b8a0;letter-spacing:2px}
+</style>
 <script type="importmap">
   {
     "imports": {
@@ -64,363 +44,785 @@
     }
   }
 </script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui">
+ <div id="crosshair"></div>
+ <div id="hud-top">
+  <div>МАРКЕРЫ [E] — <span class="hl" id="markers-count">10</span></div>
+  <div style="margin-top:4px;font-size:11px;color:#9a8b70">🔩 <span id="res-scrap">0</span> · 🧭 <span id="res-lens">0</span> · 📜 <span id="res-frag">0</span></div>
+  <div style="margin-top:4px;font-size:12px;color:#b8a88a" id="timer">⏱ 00:00</div>
+ </div>
+ <div id="minimap-container" class="mm-hidden"><canvas id="minimap" width="160" height="160"></canvas></div>
+ <div id="weapon-hud">
+  <div id="weapon-name">МЕЧ</div>
+  <div id="weapon-status">[ЛКМ] УДАР</div>
+ </div>
+ <div id="craft-panel">
+  <div style="margin-bottom:4px;color:#6b5d4a;font-weight:600;letter-spacing:2px">⚒ КРАФТ [C]</div>
+  <div class="craft-row"><button class="craft-btn" id="craft-compass" disabled>🧭 + 🔩 → Компас</button></div>
+  <div class="craft-row"><button class="craft-btn" id="craft-map" disabled>📜×3 + 🔩×2 → Карта</button></div>
+  <div class="craft-row"><button class="craft-btn" id="craft-beacon" disabled>🔩×3 + 🧭 → Маяк</button></div>
+ </div>
+ <div id="hud-bottom">WASD — движение · ЛКМ — удар мечом · E/F/C — действия</div>
+ <div id="msg"></div>
+</div>
+
+<div id="start-screen" class="screen-overlay">
+ <h1>☀ SOLAR MAZE</h1>
+ <div class="sub">ПУТЬ СКВОЗЬ ТИШИНУ</div>
+ <div class="lore">
+  Солнечный лабиринт из светлого камня.<br>
+  У вас есть <b style="color:#d4763a">стилизованый меч</b> в духе PS1.<br>
+  Используйте его для ближнего боя и оставления меток.<br><br>
+  Собирайте ресурсы, крафтите полезные вещи.<br>
+  Ищите <b style="color:#5aaa5a">зелёный выход</b>.
+ </div>
+ <button class="btn" id="start-btn">НАЧАТЬ ПУТЬ</button>
+ <div class="controls-info">Кликните для захвата мыши</div>
+</div>
+
+<div id="win-screen" class="screen-overlay">
+ <h1>☀ ВЫ СВОБОДНЫ!</h1>
+ <p>Лабиринт остался позади.</p>
+ <p id="win-time" style="color:#8a9a7a;font-size:16px"></p>
+ <p id="win-secret" style="color:#d4763a;font-size:13px;margin-top:8px"></p>
+ <button class="btn" onclick="location.reload()">ЕЩЁ РАЗ</button>
+</div>
 
 <script type="module">
-    import * as THREE from 'three';
-    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-    // --- КОНФИГУРАЦИЯ ---
-    const CONFIG = {
-        moveSpeed: 8,
-        attackRange: 3.5,
-        attackCooldown: 0.4, // секунды
-        damage: 50,
-        enemySpeed: 3,
-        enemyHp: 100,
-        fov: 75
-    };
+// ===================== CONFIG =====================
+const MAP_W=31,MAP_H=31,MAX_MARKERS_START=10;
+const MOVE_SPEED=3.2,ROT_SPEED=2.5,MOUSE_SENS=0.002,PLAYER_R=0.2;
+const FOV=Math.PI/3,HALF_FOV=FOV/2,MAX_DEPTH=22,PICKUP_DIST=1.6;
+const SWING_TIME = 400; // ms for sword swing animation
 
-    // --- ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ---
-    let camera, scene, renderer, controls;
-    let weaponGroup; // Группа, содержащая модель меча
-    let mixer; // AnimationMixer если в модели есть анимации (но мы сделаем процедурную)
+// ===================== STATE =====================
+let map=[],placedMarkers=[],pickupMarkers=[],items=[],decals=[];
+let player={x:1.5,y:1.5,angle:0};
+let exitPos={x:0,y:0};
+let keys={},markersLeft=MAX_MARKERS_START,nextMarkerNum=1;
+let res={scrap:0,lens:0,frag:0};
+let crafted={compass:false,map:false,beacon:false};
+let gameState='menu',startTime=0,msgTimeout=null;
+let screenW,screenH;
+let secretPathFollowed=false; 
+
+// WEAPON STATE (SWORD)
+let weapon = {
+    swinging: false,
+    swingTimer: 0,
+    swingProgress: 0, // 0 to 1
+    model: null,
+    use3D: false,
+    scene: null,
+    camera: null,
+    renderer: null,
+    baseScale: 1,
+    baseRotation: new THREE.Euler(),
+    cameraDistance: 3
+};
+
+// AUDIO
+let audioCtx, swingBuffer;
+
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+const mmCanvas=document.getElementById('minimap');
+const mmCtx=mmCanvas.getContext('2d');
+
+// ===================== FIT CAMERA TO OBJECT =====================
+function fitCameraToObject(camera, object, offset = 1.2) {
+    const box = new THREE.Box3().setFromObject(object);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
     
-    // Состояние боя
-    let isAttacking = false;
-    let attackTimer = 0;
-    let cooldownTimer = 0;
-    let score = 0;
+    const maxDim = Math.max(size.x, size.y, size.z);
+    const fov = camera.fov * (Math.PI / 180);
+    let cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2));
+    cameraZ *= offset;
     
-    // Объекты
-    const enemies = [];
-    const particles = [];
-    const dummyGeometry = new THREE.BoxGeometry(1, 1, 1);
-    const dummyMaterial = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+    camera.position.set(center.x, center.y, center.z + cameraZ);
+    camera.lookAt(center);
+    camera.updateProjectionMatrix();
+    
+    return cameraZ;
+}
 
-    // Ввод
-    const keys = { w: false, a: false, s: false, d: false };
-    const velocity = new THREE.Vector3();
-    const direction = new THREE.Vector3();
+// ===================== ASSET LOADING WITH FALLBACK =====================
+async function loadAssets() {
+    let modelLoaded = false;
+    let audioLoaded = false;
 
-    init();
-    animate();
+    // 1. Try Load Audio (reuse shot.mp3 as swing sound or find a new one)
+    try {
+        const audioResp = await fetch('shot.mp3'); // Reusing existing sound for now
+        if(audioResp.ok) {
+            const arrayBuf = await audioResp.arrayBuffer();
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            swingBuffer = await audioCtx.decodeAudioData(arrayBuf);
+            audioLoaded = true;
+            console.log("Audio loaded");
+        }
+    } catch (e) { console.warn("Audio load failed, using silent mode", e); }
 
-    function init() {
-        // Сцена
-        scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x202025);
-        scene.fog = new THREE.FogExp2(0x202025, 0.035);
-
-        // Камера
-        camera = new THREE.PerspectiveCamera(CONFIG.fov, window.innerWidth / window.innerHeight, 0.1, 100);
-        camera.position.y = 1.6; // Высота глаз
-
-        // Свет
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-        scene.add(ambientLight);
-        
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-        dirLight.position.set(5, 10, 7);
-        scene.add(dirLight);
-
-        // Пол
-        const floorGeo = new THREE.PlaneGeometry(100, 100);
-        const floorMat = new THREE.MeshStandardMaterial({ 
-            color: 0x333333, 
-            roughness: 0.8,
-            side: THREE.DoubleSide
-        });
-        const floor = new THREE.Mesh(floorGeo, floorMat);
-        floor.rotation.x = -Math.PI / 2;
-        scene.add(floor);
-
-        // Рендерер
-        renderer = new THREE.WebGLRenderer({ antialias: false }); // false для PSX стиля
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1)); // Низкое разрешение для стиля
-        document.body.appendChild(renderer.domElement);
-
-        // Контроллер
-        controls = new PointerLockControls(camera, document.body);
-        document.addEventListener('click', () => {
-            if (!controls.isLocked) controls.lock();
-            else performAttack();
-        });
-
-        // Загрузка оружия
-        loadWeapon();
-
-        // Слушатели событий
-        window.addEventListener('resize', onWindowResize);
-        document.addEventListener('keydown', (e) => onKey(e, true));
-        document.addEventListener('keyup', (e) => onKey(e, false));
-
-        // Спавн врагов
-        setInterval(spawnEnemy, 2000);
-    }
-
-    function loadWeapon() {
+    // 2. Try Load 3D Model (axe_stylized_psxps1.glb)
+    try {
         const loader = new GLTFLoader();
-        
-        // ВАЖНО: Убедитесь, что файл лежит рядом с index.html
-        loader.load('axe_stylized_psxps1.glb', (gltf) => {
-            const model = gltf.scene;
-            
-            // Настройка модели под вид от первого лица
-            model.scale.set(0.5, 0.5, 0.5); // Подгоните масштаб под вашу модель
-            
-            // Создаем контейнер для оружия, привязанный к камере
-            weaponGroup = new THREE.Group();
-            weaponGroup.add(model);
-            
-            // Позиционирование "в руках"
-            // x: вправо, y: вниз, z: вперед (отрицательный Z в Three.js это вперед от камеры)
-            model.position.set(0.3, -0.3, -0.5); 
-            model.rotation.set(0, Math.PI, 0); // Повернуть лицом к врагу
-            
-            camera.add(weaponGroup);
-            scene.add(camera); // Добавляем камеру в сцену, чтобы дети (оружие) рендерились
-
-            document.getElementById('loading').style.display = 'none';
-            
-            console.log("Оружие загружено");
-        }, undefined, (error) => {
-            console.error(error);
-            document.getElementById('loading').innerText = "ОШИБКА ЗАГРУЗКИ .GLB";
-            document.getElementById('loading').style.color = "red";
-            
-            // Fallback: простой бокс вместо меча
-            createFallbackWeapon();
+        const gltf = await new Promise((resolve, reject) => {
+            loader.load('axe_stylized_psxps1.glb', resolve, undefined, reject);
         });
+        
+        weapon.model = gltf.scene;
+        
+        // === FIX MODEL ORIENTATION & SCALE ===
+        const box = new THREE.Box3().setFromObject(weapon.model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        
+        // Normalize scale
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const scale = 1.0 / maxDim;
+        weapon.baseScale = scale;
+        
+        // Center the model
+        weapon.model.position.sub(center);
+        weapon.model.scale.set(scale, scale, scale);
+        
+        // === ROTATE FOR RIGHT HAND HOLD ===
+        // Adjust based on how the axe/sword is modeled. 
+        // Usually need to rotate so handle points down/back and blade forward.
+        // Let's try -90 deg X (lay flat) and some Y rotation.
+        weapon.baseRotation.set(-Math.PI / 2, Math.PI / 4, 0); 
+        weapon.model.rotation.copy(weapon.baseRotation);
+        
+        // Setup offscreen renderer
+        weapon.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        weapon.renderer.setSize(512, 512); 
+        weapon.renderer.setClearColor(0x000000, 0);
+        weapon.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        
+        weapon.scene = new THREE.Scene();
+        
+        // Lighting suitable for PSX style (slightly harsher)
+        const ambLight = new THREE.AmbientLight(0xffffff, 0.6);
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight1.position.set(5, 10, 7);
+        weapon.scene.add(ambLight, dirLight1);
+        weapon.scene.add(weapon.model);
+
+        weapon.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+        
+        // === AUTO-FIT CAMERA TO MODEL ===
+        weapon.cameraDistance = fitCameraToObject(weapon.camera, weapon.model, 1.8);
+        
+        modelLoaded = true;
+        console.log("Sword Model loaded");
+    } catch (e) { 
+        console.warn("Sword Model load failed, using procedural fallback", e); 
     }
 
-    function createFallbackWeapon() {
-        weaponGroup = new THREE.Group();
-        const geo = new THREE.BoxGeometry(0.1, 0.1, 0.8);
-        const mat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set(0.2, -0.2, -0.5);
-        weaponGroup.add(mesh);
-        camera.add(weaponGroup);
-        scene.add(camera);
-        document.getElementById('loading').style.display = 'none';
-    }
+    weapon.use3D = modelLoaded;
+}
 
-    function onKey(event, pressed) {
-        switch(event.code) {
-            case 'KeyW': keys.w = pressed; break;
-            case 'KeyA': keys.a = pressed; break;
-            case 'KeyS': keys.s = pressed; break;
-            case 'KeyD': keys.d = pressed; break;
+// ===================== MAZE & GENERATION =====================
+function generateMaze(){
+    map=Array.from({length:MAP_H},()=>Array(MAP_W).fill(1));
+    function carve(cx,cy){
+        map[cy][cx]=0;
+        const dirs=[[0,-2],[0,2],[-2,0],[2,0]];
+        for(let i=dirs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[dirs[i],dirs[j]]=[dirs[j],dirs[i]];}
+        for(const[dx,dy]of dirs){
+            const nx=cx+dx,ny=cy+dy;
+            if(nx>0&&nx<MAP_W-1&&ny>0&&ny<MAP_H-1&&map[ny][nx]===1){map[cy+dy/2][cx+dx/2]=0;carve(nx,ny);}
+        }
+    }
+    carve(1,1);
+    for(let i=0;i<18;i++){
+        const rx=1+Math.floor(Math.random()*(MAP_W-2)),ry=1+Math.floor(Math.random()*(MAP_H-2));
+        if(map[ry][rx]===1){let n=0;
+         if(ry>0&&map[ry-1][rx]===0)n++;if(ry<MAP_H-1&&map[ry+1][rx]===0)n++;
+         if(rx>0&&map[ry][rx-1]===0)n++;if(rx<MAP_W-1&&map[ry][rx+1]===0)n++;
+         if(n>=2)map[ry][rx]=0;}
+    }
+    player.x=1.5;player.y=1.5;player.angle=0;
+    exitPos.x=MAP_W-2;exitPos.y=MAP_H-2;
+    placedMarkers=[];pickupMarkers=[];items=[];decals=[];
+    markersLeft=MAX_MARKERS_START;nextMarkerNum=1;
+    res={scrap:0,lens:0,frag:0};
+    crafted={compass:false,map:false,beacon:false};
+    secretPathFollowed=false;
+    
+    weapon.swinging = false;
+    updateWeaponHUD();
+
+    const path=bfsPath({x:1,y:1},{x:exitPos.x,y:exitPos.y});
+    if(path){
+        let trailNum=1;
+        for(let i=5;i<path.length-3;i+=7){ 
+            pickupMarkers.push({x:path[i].x,y:path[i].y,trailSeq:trailNum++});
         }
     }
 
-    function performAttack() {
-        if (cooldownTimer > 0 || !weaponGroup) return;
+    const itemTypes=['scrap','scrap','scrap','scrap','scrap','scrap','scrap','scrap','scrap','scrap',
+                     'lens','lens','lens','lens','lens',
+                     'frag','frag','frag','frag','frag','frag'];
+    let att=0,pl=0;
+    while(pl<itemTypes.length&&att<800){
+        att++;
+        const rx=1+Math.floor(Math.random()*(MAP_W-2)),ry=1+Math.floor(Math.random()*(MAP_H-2));
+        if(map[ry][rx]!==0)continue;
+        const dS=Math.sqrt((rx-1)**2+(ry-1)**2),dE=Math.sqrt((rx-exitPos.x)**2+(ry-exitPos.y)**2);
+        if(dS<3||dE<2)continue;
+        if(items.some(it=>it.x===rx&&it.y===ry))continue;
+        if(pickupMarkers.some(m=>m.x===rx&&m.y===ry))continue;
+        items.push({x:rx,y:ry,type:itemTypes[pl]});pl++;
+    }
+    updateCraftUI();
+}
 
-        isAttacking = true;
-        attackTimer = 0;
-        cooldownTimer = CONFIG.attackCooldown;
-
-        // Проверка попадания (Raycast)
-        const raycaster = new THREE.Raycaster();
-        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-        raycaster.far = CONFIG.attackRange;
-
-        // Проверяем пересечения с врагами
-        // Нам нужны меши врагов, а не группы
-        const enemyMeshes = enemies.map(e => e.mesh);
-        const intersects = raycaster.intersectObjects(enemyMeshes);
-
-        if (intersects.length > 0) {
-            const hitObj = intersects[0].object;
-            const enemyIndex = enemies.findIndex(e => e.mesh === hitObj);
-            
-            if (enemyIndex !== -1) {
-                damageEnemy(enemyIndex);
-                screenShake(0.2);
+function bfsPath(start,target){
+    const visited=Array.from({length:MAP_H},()=>Array(MAP_W).fill(false));
+    const parent=Array.from({length:MAP_H},()=>Array(MAP_W).fill(null));
+    const q=[start];visited[start.y][start.x]=true;
+    const dirs=[[0,1],[1,0],[0,-1],[-1,0]];
+    while(q.length){
+        const c=q.shift();
+        if(c.x===target.x&&c.y===target.y){
+            const path=[];let n=target;
+            while(n){path.unshift(n);n=parent[n.y][n.x];}
+            return path;
+        }
+        for(const[dx,dy]of dirs){
+            const nx=c.x+dx,ny=c.y+dy;
+            if(nx>=0&&nx<MAP_W&&ny>=0&&ny<MAP_H&&!visited[ny][nx]&&map[ny][nx]===0){
+                visited[ny][nx]=true;parent[ny][nx]={x:c.x,y:c.y};q.push({x:nx,y:ny});
             }
         }
     }
+    return null;
+}
 
-    function damageEnemy(index) {
-        const enemy = enemies[index];
-        enemy.hp -= CONFIG.damage;
-        
-        // Эффект попадания (частицы)
-        spawnParticles(enemy.mesh.position, 0xff0000, 5);
+// ===================== COLLISION & RAYCASTING =====================
+function isWall(x,y){const mx=Math.floor(x),my=Math.floor(y);return mx<0||mx>=MAP_W||my<0||my>=MAP_H||map[my][mx]===1;}
+function canMove(x,y){return!isWall(x-PLAYER_R,y-PLAYER_R)&&!isWall(x+PLAYER_R,y-PLAYER_R)&&!isWall(x-PLAYER_R,y+PLAYER_R)&&!isWall(x+PLAYER_R,y+PLAYER_R);}
 
-        if (enemy.hp <= 0) {
-            scene.remove(enemy.mesh);
-            enemies.splice(index, 1);
-            score++;
-            document.getElementById('score').innerText = score;
-        } else {
-            // Отталкивание при ударе
-            const pushDir = enemy.mesh.position.clone().sub(camera.position).normalize();
-            enemy.mesh.position.add(pushDir.multiplyScalar(1.0));
-        }
+function castRay(angle){
+    const sin=Math.sin(angle),cos=Math.cos(angle);
+    let vDist=Infinity,hDist=Infinity,vHitX=0,hHitX=0,vSide=0,hSide=1;
+    let vMapX=0, vMapY=0, hMapX=0, hMapY=0; 
+
+    {const r=cos>0,xS=r?1:-1,fX=r?Math.floor(player.x)+1:Math.floor(player.x);
+     let cx=fX,cy=player.y+(fX-player.x)*sin/cos;
+     for(let i=0;i<60;i++){const mx=r?Math.floor(cx):Math.floor(cx)-1,my=Math.floor(cy);
+      if(mx<0||mx>=MAP_W||my<0||my>=MAP_H)break;if(map[my][mx]===1){
+          vDist=Math.hypot(cx-player.x,cy-player.y);vHitX=cy%1;vMapX=mx;vMapY=my;break;}
+      cx+=xS;cy+=xS*sin/cos;}}
+      
+    {const d=sin>0,yS=d?1:-1,fY=d?Math.floor(player.y)+1:Math.floor(player.y);
+     let cx=player.x+(fY-player.y)*cos/sin,cy=fY;
+     for(let i=0;i<60;i++){const mx=Math.floor(cx),my=d?Math.floor(cy):Math.floor(cy)-1;
+      if(mx<0||mx>=MAP_W||my<0||my>=MAP_H)break;if(map[my][mx]===1){
+          hDist=Math.hypot(cx-player.x,cy-player.y);hHitX=cx%1;hMapX=mx;hMapY=my;break;}
+      cx+=yS*cos/sin;cy+=yS;}}
+
+    if(vDist<hDist) return {dist:vDist, side:vSide, hitX:vHitX, mapX:vMapX, mapY:vMapY, normalX: cos>0?-1:1, normalY: 0};
+    return {dist:hDist, side:hSide, hitX:hHitX, mapX:hMapX, mapY:hMapY, normalX: 0, normalY: sin>0?-1:1};
+}
+
+// ===================== RENDERING =====================
+function resize(){screenW=window.innerWidth;screenH=window.innerHeight;canvas.width=screenW;canvas.height=screenH;}
+window.addEventListener('resize',resize);resize();
+function lerpC(a,b,t){return Math.round(a+(b-a)*t);}
+
+function render(){
+    // SKY
+    const sG=ctx.createLinearGradient(0,0,0,screenH/2);
+    sG.addColorStop(0,'#87CEEB');sG.addColorStop(0.6,'#B8DCF0');sG.addColorStop(1,'#FFF5E0');
+    ctx.fillStyle=sG;ctx.fillRect(0,0,screenW,screenH/2);
+    // SUN
+    const sX=screenW*0.72,sY=screenH*0.12,sR=Math.min(screenW,screenH)*0.06;
+    for(let i=4;i>=0;i--){const g=ctx.createRadialGradient(sX,sY,0,sX,sY,sR*(1+i*1.2));
+     g.addColorStop(0,`rgba(255,240,180,${0.11-i*0.01})`);g.addColorStop(1,'rgba(255,240,180,0)');
+     ctx.fillStyle=g;ctx.beginPath();ctx.arc(sX,sY,sR*(1+i*1.2),0,Math.PI*2);ctx.fill();}
+    const cg=ctx.createRadialGradient(sX,sY,0,sX,sY,sR);
+    cg.addColorStop(0,'#FFFDE8');cg.addColorStop(0.5,'#FFE8A0');cg.addColorStop(1,'rgba(255,220,140,0)');
+    ctx.fillStyle=cg;ctx.beginPath();ctx.arc(sX,sY,sR,0,Math.PI*2);ctx.fill();
+    // FLOOR
+    const fG=ctx.createLinearGradient(0,screenH/2,0,screenH);
+    fG.addColorStop(0,'#E8DCC8');fG.addColorStop(1,'#C8B898');
+    ctx.fillStyle=fG;ctx.fillRect(0,screenH/2,screenW,screenH/2);
+
+    const nR=screenW,zBuf=new Float32Array(nR);
+    // WALLS
+    for(let i=0;i<nR;i++){
+        const ra=player.angle-HALF_FOV+(i/nR)*FOV,hit=castRay(ra);
+        const cd=hit.dist*Math.cos(ra-player.angle);zBuf[i]=cd;if(cd<=0)continue;
+        const wH=Math.min(screenH*2,screenH/cd),wT=(screenH-wH)/2,fT=Math.min(1,cd/MAX_DEPTH);
+        let wr,wg,wb;
+        if(hit.side===0){wr=235;wg=225;wb=205;}else{wr=210;wg=200;wb=182;}
+        if(hit.hitX<0.015||hit.hitX>0.985){wr-=15;wg-=15;wb-=12;}
+        wr=lerpC(wr,255,fT*0.85);wg=lerpC(wg,245,fT*0.85);wb=lerpC(wb,224,fT*0.85);
+        ctx.fillStyle=`rgb(${wr},${wg},${wb})`;ctx.fillRect(i,wT,1,wH);
+        if(wH>4){ctx.fillStyle=`rgba(255,250,230,${0.4*(1-fT)})`;ctx.fillRect(i,wT,1,2);
+         ctx.fillStyle=`rgba(180,160,130,${0.2*(1-fT)})`;ctx.fillRect(i,wT+wH-2,1,2);}
     }
 
-    function spawnEnemy() {
-        if (!controls.isLocked) return; // Не спавнить в меню
+    // SPRITES
+    const sprites=[];
+    
+    for(const d of decals){
+        const dx = (d.x + d.offsetX) - player.x;
+        const dy = (d.y + d.offsetY) - player.y;
+        const dot = dx * d.normalX + dy * d.normalY;
+        if (dot >= 0) continue;
+        sprites.push({type:'decal', dist:Math.hypot(dx,dy), angle:Math.atan2(dy,dx)-player.angle, zOffset: d.z});
+    }
+
+    for(const m of placedMarkers){const dx=m.x+.5-player.x,dy=m.y+.5-player.y;
+     sprites.push({type:'placed',num:m.num,dist:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)-player.angle});}
+    for(const m of pickupMarkers){const dx=m.x+.5-player.x,dy=m.y+.5-player.y;
+     sprites.push({type:'pickup',trail:m.trailSeq||0,dist:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)-player.angle});}
+    for(const it of items){const dx=it.x+.5-player.x,dy=it.y+.5-player.y;
+     sprites.push({type:'item',itype:it.type,dist:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)-player.angle});}
+    {const dx=exitPos.x+.5-player.x,dy=exitPos.y+.5-player.y;
+     sprites.push({type:'exit',dist:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)-player.angle});}
+     
+    sprites.sort((a,b)=>b.dist-a.dist);
+
+    for(const sp of sprites){
+        let a=sp.angle;while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;
+        if(Math.abs(a)>HALF_FOV+0.2)continue;
+        const sx=screenW/2+(a/HALF_FOV)*(screenW/2),cd=sp.dist*Math.cos(a);
+        if(cd<0.1)continue; 
         
-        const angle = Math.random() * Math.PI * 2;
-        const radius = 15 + Math.random() * 10;
-        const x = camera.position.x + Math.cos(angle) * radius;
-        const z = camera.position.z + Math.sin(angle) * radius;
+        const sH=Math.min(screenH,screenH/cd*0.4),sTop=(screenH-sH)/2+sH*0.3;
+        const fT=Math.min(1,cd/MAX_DEPTH);
+        
+        const screenXIdx = Math.floor(sx);
+        if(screenXIdx < 0 || screenXIdx >= nR) continue;
 
-        const mesh = new THREE.Mesh(dummyGeometry, dummyMaterial.clone());
-        mesh.position.set(x, 0.5, z);
-        scene.add(mesh);
+        if(sp.type !== 'decal' && cd > zBuf[screenXIdx]) continue;
 
-        enemies.push({
-            mesh: mesh,
-            hp: CONFIG.enemyHp,
-            speed: CONFIG.enemySpeed * (0.8 + Math.random() * 0.4)
+        if(sp.type === 'decal'){
+            if(fT>0.9) continue;
+            const size = Math.max(2, sH * 0.08);
+            ctx.fillStyle = `rgba(10,10,10,${0.9*(1-fT)})`;
+            ctx.beginPath();
+            ctx.arc(sx, screenH/2 + (sp.zOffset * sH), size, 0, Math.PI*2);
+            ctx.fill();
+            continue;
+        }
+
+        const x0=Math.max(0,Math.floor(sx-sH/2)),x1=Math.min(screenW-1,Math.floor(sx+sH/2));
+        for(let x=x0;x<=x1;x++){
+            if(cd<zBuf[x]){
+                if(sp.type==='placed'){
+                    const v=Math.floor(220*(1-fT));
+                    ctx.fillStyle=`rgb(${v},${Math.floor(v*.45)},${Math.floor(v*.15)})`;ctx.fillRect(x,sTop,1,sH*.4);
+                    ctx.fillStyle=`rgba(255,160,60,${.12*(1-fT)})`;ctx.fillRect(x,sTop-sH*.1,1,sH*.6);
+                }else if(sp.type==='pickup'){
+                    const p=.7+.3*Math.sin(Date.now()*.006),v=Math.floor(200*(1-fT)*p);
+                    ctx.fillStyle=`rgb(${Math.floor(v*.3)},${Math.floor(v*.6)},${v})`;ctx.fillRect(x,sTop,1,sH*.35);
+                    ctx.fillStyle=`rgba(80,150,255,${.1*(1-fT)*p})`;ctx.fillRect(x,sTop-sH*.1,1,sH*.55);
+                }else if(sp.type==='item'){
+                    const colors={scrap:[180,160,120],lens:[140,200,240],frag:[220,200,160]};
+                    const c=colors[sp.itype]||[200,200,200];
+                    const v=1-fT;
+                    ctx.fillStyle=`rgb(${Math.floor(c[0]*v)},${Math.floor(c[1]*v)},${Math.floor(c[2]*v)})`;
+                    ctx.fillRect(x,sTop+sH*.1,1,sH*.2);
+                    ctx.fillStyle=`rgba(${c[0]},${c[1]},${c[2]},${.06*v})`;
+                    ctx.fillRect(x,sTop,1,sH*.4);
+                }else{
+                    const p=.7+.3*Math.sin(Date.now()*.004),v=Math.floor(180*(1-fT)*p);
+                    ctx.fillStyle=`rgb(${Math.floor(v*.3)},${v},${Math.floor(v*.4)})`;ctx.fillRect(x,sTop-sH*.2,1,sH*.8);
+                    ctx.fillStyle=`rgba(100,220,120,${.08*(1-fT)*p})`;ctx.fillRect(x,sTop-sH*.4,1,sH*1.2);
+                }
+            }
+        }
+        if(sp.type==='placed'&&cd<12&&cd>0.5){
+            const ls=Math.max(10,Math.min(48,sH*.35)),al=Math.max(0,1-fT);
+            if(al>0.05){ctx.save();ctx.globalAlpha=al*.6;ctx.fillStyle='#000';
+             ctx.font=`bold ${Math.round(ls*.8)}px Segoe UI,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+             ctx.fillText(String(sp.num),sx+1,sTop+ls*.35+1);
+             ctx.globalAlpha=al;ctx.fillStyle='#fff';ctx.fillText(String(sp.num),sx,sTop+ls*.35);ctx.restore();}
+        }
+    }
+    
+    if(crafted.beacon){
+        const bp=.03+.02*Math.sin(Date.now()*.003);
+        ctx.fillStyle=`rgba(255,220,100,${bp})`;ctx.fillRect(0,0,screenW,screenH);
+    }
+    
+    const vig=ctx.createRadialGradient(screenW/2,screenH/2,screenH*.4,screenW/2,screenH/2,screenH);
+    vig.addColorStop(0,'rgba(255,248,230,0)');vig.addColorStop(1,'rgba(200,180,140,0.15)');
+    ctx.fillStyle=vig;ctx.fillRect(0,0,screenW,screenH);
+
+    drawWeapon();
+}
+
+function drawWeapon(){
+    const cx = screenW/2;
+    const cy = screenH;
+    
+    if(weapon.use3D && weapon.model && weapon.renderer) {
+        // === 3D RENDER PATH ===
+        const bobX = Math.sin(Date.now() * 0.005) * 0.015; 
+        const bobY = Math.abs(Math.sin(Date.now() * 0.01)) * 0.015;
+        
+        weapon.model.rotation.copy(weapon.baseRotation);
+        weapon.model.position.set(0, 0, 0);
+        weapon.model.scale.set(weapon.baseScale, weapon.baseScale, weapon.baseScale);
+        
+        // Swing Animation Logic
+        if(weapon.swinging){
+            const t = weapon.swingProgress;
+            // Arc motion: rotate around Z (swing plane) and slight Y/X tilt
+            // Start at rest, go up/back, then slash down/forward
+            
+            // Simple swing arc: sin wave for rotation
+            const swingAngle = Math.sin(t * Math.PI) * 1.5; // 1.5 rad swing amplitude
+            
+            weapon.model.rotation.z -= swingAngle; 
+            weapon.model.rotation.x += swingAngle * 0.5;
+            
+            // Move forward during swing peak
+            weapon.model.position.z -= Math.sin(t * Math.PI) * 0.5;
+            weapon.model.position.y += Math.sin(t * Math.PI) * 0.2;
+        }
+
+        // Idle bobbing
+        weapon.model.position.x += bobX;
+        weapon.model.position.y += bobY;
+
+        weapon.renderer.render(weapon.scene, weapon.camera);
+        
+        // Draw to screen
+        const gunSize = Math.min(screenW, screenH) * 0.8; 
+        const offsetX = screenW * 0.25;
+        const offsetY = screenH * 0.05; 
+        
+        ctx.drawImage(
+            weapon.renderer.domElement, 
+            cx + offsetX - gunSize/2, 
+            cy - offsetY - gunSize, 
+            gunSize, 
+            gunSize
+        );
+
+    } else {
+        // === PROCEDURAL FALLBACK (PIXEL ART SWORD) ===
+        const recoilY = weapon.swinging ? Math.sin(weapon.swingProgress * Math.PI) * 50 : 0;
+        const recoilRot = weapon.swinging ? Math.sin(weapon.swingProgress * Math.PI) * 0.8 : 0;
+        
+        ctx.save();
+        ctx.translate(cx + screenW*0.25, cy - 100 + recoilY);
+        ctx.rotate(recoilRot - 0.5); // Base tilt
+        
+        // Pixel art sword shape
+        ctx.fillStyle = '#888';
+        ctx.fillRect(-5, -150, 10, 120); // Blade
+        ctx.fillStyle = '#aaa';
+        ctx.fillRect(-2, -150, 4, 120); // Highlight
+        ctx.fillStyle = '#5c4033';
+        ctx.fillRect(-8, -30, 16, 40); // Hilt
+        ctx.fillStyle = '#d4af37';
+        ctx.fillRect(-12, -30, 24, 6); // Guard
+        
+        ctx.restore();
+    }
+}
+
+// ===================== MINIMAP =====================
+function renderMinimap(){
+    const sc=5,vR=crafted.map?24:16;
+    mmCanvas.width=vR*2*sc;mmCanvas.height=vR*2*sc;
+    mmCtx.fillStyle='#FAF5EA';mmCtx.fillRect(0,0,mmCanvas.width,mmCanvas.height);
+    const px=Math.floor(player.x),py=Math.floor(player.y);
+    const revealAll=crafted.map;
+    for(let dy=-vR;dy<vR;dy++)for(let dx=-vR;dx<vR;dx++){
+        const mx=px+dx,my=py+dy;if(mx<0||mx>=MAP_W||my<0||my>=MAP_H)continue;
+        const sx=(dx+vR)*sc,sy=(dy+vR)*sc;
+        mmCtx.fillStyle=map[my][mx]===1?'#D4C8A8':'#F5EFE0';mmCtx.fillRect(sx,sy,sc,sc);
+    }
+    if(revealAll){
+        mmCtx.globalAlpha=0.3;
+        for(let y=0;y<MAP_H;y++)for(let x=0;x<MAP_W;x++){
+            const dx=x-px,dy=y-py;
+            if(Math.abs(dx)<vR&&Math.abs(dy)<vR)continue;
+            const sx=(dx+vR)*sc,sy=(dy+vR)*sc;
+            if(sx<0||sx>=mmCanvas.width||sy<0||sy>=mmCanvas.height)continue;
+            mmCtx.fillStyle=map[y][x]===1?'#D4C8A8':'#EDE5D5';mmCtx.fillRect(sx,sy,sc,sc);
+        }
+        mmCtx.globalAlpha=1;
+    }
+    for(const m of placedMarkers){const dx=m.x-px,dy=m.y-py;
+     if(Math.abs(dx)<vR&&Math.abs(dy)<vR){const sx=(dx+vR)*sc,sy=(dy+vR)*sc;
+      mmCtx.fillStyle='#E07830';mmCtx.beginPath();mmCtx.arc(sx+sc/2,sy+sc/2,sc/2-.5,0,Math.PI*2);mmCtx.fill();
+      mmCtx.fillStyle='#fff';mmCtx.font='bold 7px sans-serif';mmCtx.textAlign='center';mmCtx.textBaseline='middle';
+      mmCtx.fillText(String(m.num),sx+sc/2,sy+sc/2+.5);}}
+    for(const m of pickupMarkers){const dx=m.x-px,dy=m.y-py;
+     if(Math.abs(dx)<vR&&Math.abs(dy)<vR){const p=.6+.4*Math.sin(Date.now()*.006);
+      mmCtx.fillStyle=`rgba(70,140,240,${p})`;mmCtx.beginPath();mmCtx.arc((dx+vR)*sc+sc/2,(dy+vR)*sc+sc/2,sc/2-1,0,Math.PI*2);mmCtx.fill();}}
+    for(const it of items){const dx=it.x-px,dy=it.y-py;
+     if(Math.abs(dx)<vR&&Math.abs(dy)<vR){
+      const cols={scrap:'#B8A878',lens:'#88C8F0',frag:'#E0D0A0'};
+      mmCtx.fillStyle=cols[it.type]||'#ccc';mmCtx.fillRect((dx+vR)*sc+1,(dy+vR)*sc+1,sc-2,sc-2);}}
+    {const dx=exitPos.x-px,dy=exitPos.y-py;
+     if(Math.abs(dx)<vR&&Math.abs(dy)<vR){const p=.5+.5*Math.sin(Date.now()*.004);
+      mmCtx.fillStyle=`rgba(80,180,80,${p})`;mmCtx.fillRect((dx+vR)*sc,(dy+vR)*sc,sc,sc);}}
+    const cp=vR*sc;
+    mmCtx.fillStyle='#6B5D4A';mmCtx.beginPath();mmCtx.arc(cp+sc/2,cp+sc/2,2.5,0,Math.PI*2);mmCtx.fill();
+    mmCtx.strokeStyle='#D4763A';mmCtx.lineWidth=1.5;mmCtx.beginPath();mmCtx.moveTo(cp+sc/2,cp+sc/2);
+    mmCtx.lineTo(cp+sc/2+Math.cos(player.angle)*10,cp+sc/2+Math.sin(player.angle)*10);mmCtx.stroke();
+    if(crafted.compass){
+        const ex=exitPos.x+.5-player.x,ey=exitPos.y+.5-player.y;
+        const angToExit=Math.atan2(ey,ex);
+        mmCtx.strokeStyle='rgba(80,180,80,0.8)';mmCtx.lineWidth=2;mmCtx.beginPath();
+        mmCtx.moveTo(cp+sc/2,cp+sc/2);
+        mmCtx.lineTo(cp+sc/2+Math.cos(angToExit)*18,cp+sc/2+Math.sin(angToExit)*18);mmCtx.stroke();
+    }
+}
+
+// ===================== INPUT & ACTIONS =====================
+document.addEventListener('keydown',e=>{
+    keys[e.code]=true;
+    if(gameState==='playing'){
+        if(e.code==='KeyE')placeMarker();
+        if(e.code==='KeyF')tryPickup();
+    }
+});
+document.addEventListener('keyup',e=>{keys[e.code]=false;});
+document.addEventListener('mousemove',e=>{if(gameState==='playing'&&document.pointerLockElement===canvas)player.angle+=e.movementX*MOUSE_SENS;});
+
+document.addEventListener('mousedown', e => {
+    if(gameState !== 'playing' || document.pointerLockElement !== canvas) return;
+    if(e.button === 0) swingSword(); 
+});
+
+canvas.addEventListener('click',()=>{if(gameState==='playing')canvas.requestPointerLock();});
+document.getElementById('start-btn').addEventListener('click', async () => {
+    await loadAssets();
+    startGame();
+});
+
+document.getElementById('craft-compass').addEventListener('click',()=>doCraft('compass'));
+document.getElementById('craft-map').addEventListener('click',()=>doCraft('map'));
+document.getElementById('craft-beacon').addEventListener('click',()=>doCraft('beacon'));
+
+// ===================== WEAPON LOGIC =====================
+function playSound(buffer) {
+    if (!audioCtx || !buffer) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    source.start(0);
+}
+
+function updateWeaponHUD(){
+    const nameEl = document.getElementById('weapon-name');
+    const statusEl = document.getElementById('weapon-status');
+    
+    nameEl.textContent = "МЕЧ";
+    statusEl.textContent = weapon.swinging ? "УДАР..." : "[ЛКМ] УДАР";
+    statusEl.style.color = weapon.swinging ? '#cc3333' : '#8a7b65';
+}
+
+function swingSword(){
+    if(weapon.swinging) return;
+    
+    weapon.swinging = true;
+    weapon.swingTimer = SWING_TIME;
+    weapon.swingProgress = 0;
+    playSound(swingBuffer);
+    updateWeaponHUD();
+    
+    // Check for wall hit immediately for decal
+    const hit = castRay(player.angle);
+    if(hit.dist < 1.5){ // Close range only for sword
+        const hitX = player.x + Math.cos(player.angle) * hit.dist;
+        const hitY = player.y + Math.sin(player.angle) * hit.dist;
+        const pullBack = 0.01;
+        const decalX = hitX - Math.cos(player.angle) * pullBack;
+        const decalY = hitY - Math.sin(player.angle) * pullBack;
+        const scatter = (Math.random() - 0.5) * 0.1; 
+        
+        decals.push({
+            x: Math.floor(decalX),
+            y: Math.floor(decalY),
+            offsetX: (decalX % 1),
+            offsetY: (decalY % 1),
+            z: scatter,
+            normalX: hit.normalX,
+            normalY: hit.normalY
         });
+        if(decals.length > 100) decals.shift();
     }
+}
 
-    function spawnParticles(pos, color, count) {
-        for(let i=0; i<count; i++) {
-            const geo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
-            const mat = new THREE.MeshBasicMaterial({ color: color });
-            const mesh = new THREE.Mesh(geo, mat);
-            mesh.position.copy(pos);
-            
-            // Случайный разлет
-            const vel = new THREE.Vector3(
-                (Math.random() - 0.5) * 5,
-                (Math.random() - 0.5) * 5 + 2,
-                (Math.random() - 0.5) * 5
-            );
-
-            scene.add(mesh);
-            particles.push({ mesh, vel, life: 1.0 });
-        }
-    }
-
-    function updateWeaponAnimation(dt) {
-        if (!weaponGroup) return;
-
-        // Базовая позиция (Idle sway)
-        const time = Date.now() * 0.002;
-        const idleX = 0.3 + Math.sin(time) * 0.005;
-        const idleY = -0.3 + Math.cos(time * 1.5) * 0.005;
+function updateWeapon(dt){
+    if(weapon.swinging){
+        weapon.swingTimer -= dt * 1000;
+        weapon.swingProgress = 1 - (weapon.swingTimer / SWING_TIME);
         
-        if (isAttacking) {
-            attackTimer += dt * 8; // Скорость анимации
-            
-            // Процедурная анимация удара (взмах справа налево + вперед)
-            // t goes 0 -> 1 -> 0 roughly
-            const t = Math.sin(attackTimer * Math.PI); 
-            
-            // Вращение
-            weaponGroup.rotation.x = -t * 1.5; // Взмах вниз/вперед
-            weaponGroup.rotation.y = Math.PI + t * 1.0; // Поворот
-            weaponGroup.rotation.z = t * 0.5;
-            
-            // Смещение
-            weaponGroup.position.set(
-                idleX - t * 0.4, 
-                idleY + t * 0.1, 
-                -0.5 - t * 0.3
-            );
-
-            if (attackTimer >= 1) {
-                isAttacking = false;
-                attackTimer = 0;
-                // Сброс ротации
-                weaponGroup.rotation.set(0, Math.PI, 0);
-            }
-        } else {
-            // Возврат в idle
-            weaponGroup.position.lerp(new THREE.Vector3(idleX, idleY, -0.5), dt * 10);
-            weaponGroup.rotation.x = THREE.MathUtils.lerp(weaponGroup.rotation.x, 0, dt * 10);
-            weaponGroup.rotation.z = THREE.MathUtils.lerp(weaponGroup.rotation.z, 0, dt * 10);
+        if(weapon.swingTimer <= 0){
+            weapon.swinging = false;
+            weapon.swingProgress = 0;
+            updateWeaponHUD();
         }
     }
+}
 
-    function screenShake(intensity) {
-        const originalPos = camera.position.clone();
-        let shakeDuration = 0.1;
-        
-        function shake() {
-            if (shakeDuration > 0) {
-                const dx = (Math.random() - 0.5) * intensity;
-                const dy = (Math.random() - 0.5) * intensity;
-                camera.position.x += dx;
-                camera.position.y += dy;
-                shakeDuration -= 0.016;
-                requestAnimationFrame(shake);
-            } else {
-                // Возврат (грубый, но для прототипа ок)
-                // В реальном проекте лучше интерполировать обратно
-            }
-        }
-        shake();
+// ===================== GAME LOGIC =====================
+function updateHUD(){
+    document.getElementById('markers-count').textContent=markersLeft;
+    document.getElementById('res-scrap').textContent=res.scrap;
+    document.getElementById('res-lens').textContent=res.lens;
+    document.getElementById('res-frag').textContent=res.frag;
+}
+
+function updateCraftUI(){
+    const cc=document.getElementById('craft-compass');
+    const cm=document.getElementById('craft-map');
+    const cb=document.getElementById('craft-beacon');
+    cc.disabled=crafted.compass||res.lens<1||res.scrap<1;
+    cm.disabled=crafted.map||res.frag<3||res.scrap<2;
+    cb.disabled=crafted.beacon||res.scrap<3||res.lens<1;
+    if(crafted.compass){cc.classList.add('crafted');cc.textContent='✓ Компас';}
+    if(crafted.map){cm.classList.add('crafted');cm.textContent='✓ Карта';}
+    if(crafted.beacon){cb.classList.add('crafted');cb.textContent='✓ Маяк';}
+}
+
+function doCraft(recipe){
+    if(recipe==='compass'&&!crafted.compass&&res.lens>=1&&res.scrap>=1){
+        res.lens--;res.scrap--;crafted.compass=true;
+        showMessage('🧭 КОМПАС СОЗДАН',3000);
+    }else if(recipe==='map'&&!crafted.map&&res.frag>=3&&res.scrap>=2){
+        res.frag-=3;res.scrap-=2;crafted.map=true;
+        document.getElementById('minimap-container').classList.remove('mm-hidden');
+        showMessage('🗺 КАРТА СОЗДАНА',3000);
+    }else if(recipe==='beacon'&&!crafted.beacon&&res.scrap>=3&&res.lens>=1){
+        res.scrap-=3;res.lens--;crafted.beacon=true;
+        showMessage('✨ МАЯК СОЗДАН',3000);
+    }
+    updateHUD();updateCraftUI();
+}
+
+function startGame(){
+    document.getElementById('start-screen').style.display='none';
+    generateMaze();gameState='playing';startTime=Date.now();
+    updateHUD();canvas.requestPointerLock();
+    showMessage('ОДИН УДАР. ОДИН ШАНС.',4500);
+}
+
+function placeMarker(){
+    if(markersLeft<=0){showMessage('НЕТ МАРКЕРОВ',2000);return;}
+    const cx=Math.floor(player.x),cy=Math.floor(player.y);
+    if(placedMarkers.some(m=>m.x===cx&&m.y===cy)){showMessage('ЗДЕСЬ УЖЕ ЕСТЬ МАРКЕР',1500);return;}
+    placedMarkers.push({x:cx,y:cy,num:nextMarkerNum++});markersLeft--;updateHUD();
+    showMessage(`МАРКЕР #${nextMarkerNum-1} · ОСТАЛОСЬ: ${markersLeft}`,1500);
+}
+
+let lastTrailPicked=0;
+function tryPickup(){
+    const px=player.x,py=player.y;
+    let closestM=-1,closestMDist=PICKUP_DIST;
+    for(let i=0;i<pickupMarkers.length;i++){
+        const m=pickupMarkers[i],d=Math.hypot(m.x+.5-px,m.y+.5-py);
+        if(d<closestMDist){closestMDist=d;closestM=i;}
+    }
+    let closestI=-1,closestIDist=PICKUP_DIST;
+    for(let i=0;i<items.length;i++){
+        const it=items[i],d=Math.hypot(it.x+.5-px,it.y+.5-py);
+        if(d<closestIDist){closestIDist=d;closestI=i;}
     }
 
-    function onWindowResize() {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-    }
-
-    function animate() {
-        requestAnimationFrame(animate);
-
-        const dt = 0.016; // Фиксированный шаг для простоты
-
-        if (controls.isLocked) {
-            // Движение игрока
-            velocity.x -= velocity.x * 10.0 * dt;
-            velocity.z -= velocity.z * 10.0 * dt;
-
-            direction.z = Number(keys.w) - Number(keys.s);
-            direction.x = Number(keys.d) - Number(keys.a);
-            direction.normalize();
-
-            if (keys.w || keys.s) velocity.z -= direction.z * CONFIG.moveSpeed * 10.0 * dt;
-            if (keys.a || keys.d) velocity.x -= direction.x * CONFIG.moveSpeed * 10.0 * dt;
-
-            controls.moveRight(-velocity.x * dt);
-            controls.moveForward(-velocity.z * dt);
-
-            // Логика врагов
-            enemies.forEach(enemy => {
-                const dir = new THREE.Vector3().subVectors(camera.position, enemy.mesh.position).normalize();
-                // Игнорируем Y чтобы не летали
-                dir.y = 0; 
-                enemy.mesh.position.add(dir.multiplyScalar(enemy.speed * dt));
-                enemy.mesh.lookAt(camera.position);
-            });
-
-            // Обновление кулдауна
-            if (cooldownTimer > 0) cooldownTimer -= dt;
-
-            // Анимация оружия
-            updateWeaponAnimation(dt);
+    if(closestM>=0 && (closestI<0 || closestMDist <= closestIDist)){
+        const m=pickupMarkers[closestM];
+        if(m.trailSeq && m.trailSeq === lastTrailPicked+1){
+            lastTrailPicked=m.trailSeq;
+            if(lastTrailPicked>=2) secretPathFollowed=true;
+        } else if(m.trailSeq){
+            if(m.trailSeq===1) lastTrailPicked=1; else lastTrailPicked=0;
         }
-
-        // Частицы
-        for (let i = particles.length - 1; i >= 0; i--) {
-            const p = particles[i];
-            p.life -= dt * 2;
-            p.mesh.position.add(p.vel.clone().multiplyScalar(dt));
-            p.vel.y -= 9.8 * dt; // Гравитация
-            p.mesh.rotation.x += dt * 5;
-            p.mesh.scale.setScalar(p.life);
-            
-            if (p.life <= 0) {
-                scene.remove(p.mesh);
-                particles.splice(i, 1);
-            }
-        }
-
-        renderer.render(scene, camera);
+        pickupMarkers.splice(closestM,1);markersLeft++;updateHUD();
+        showMessage(`МАРКЕР ПОДОБРАН · ТЕПЕРЬ: ${markersLeft}`,2000);
+        return;
     }
+    if(closestI>=0){
+        const it=items[closestI];
+        res[it.type]++;items.splice(closestI,1);updateHUD();updateCraftUI();
+        const names={scrap:'🔩 Металл',lens:'🧭 Линза',frag:'📜 Фрагмент'};
+        showMessage(`${names[it.type]} подобран`,1500);
+        return;
+    }
+    showMessage('РЯДОМ НИЧЕГО НЕТ',1200);
+}
+
+function showMessage(text,dur){
+    const el=document.getElementById('msg');el.textContent=text;el.style.opacity='1';
+    if(msgTimeout)clearTimeout(msgTimeout);
+    msgTimeout=setTimeout(()=>{el.style.opacity='0';},dur);
+}
+
+// ===================== UPDATE LOOP =====================
+function update(dt){
+    if(gameState!=='playing')return;
+    updateWeapon(dt);
+
+    if(keys['ArrowLeft'])player.angle-=ROT_SPEED*dt;
+    if(keys['ArrowRight'])player.angle+=ROT_SPEED*dt;
+    let mx=0,my=0;const cos=Math.cos(player.angle),sin=Math.sin(player.angle);
+    if(keys['KeyW']||keys['ArrowUp']){mx+=cos;my+=sin;}
+    if(keys['KeyS']||keys['ArrowDown']){mx-=cos;my-=sin;}
+    if(keys['KeyA']){mx+=sin;my-=cos;}
+    if(keys['KeyD']){mx-=sin;my+=cos;}
+    const len=Math.hypot(mx,my);
+    if(len>0){mx=mx/len*MOVE_SPEED*dt;my=my/len*MOVE_SPEED*dt;
+     if(canMove(player.x+mx,player.y))player.x+=mx;
+     if(canMove(player.x,player.y+my))player.y+=my;}
+
+    let nearSomething=false;
+    for(const m of pickupMarkers)if(Math.hypot(m.x+.5-player.x,m.y+.5-player.y)<PICKUP_DIST){nearSomething=true;break;}
+    if(!nearSomething)for(const it of items)if(Math.hypot(it.x+.5-player.x,it.y+.5-player.y)<PICKUP_DIST){nearSomething=true;break;}
+    if(nearSomething){const el=document.getElementById('msg');
+     if(el.style.opacity==='0'||el.style.opacity===''){el.textContent='[F] Подобрать';el.style.opacity='0.6';}}
+
+    if(Math.floor(player.x)===exitPos.x&&Math.floor(player.y)===exitPos.y)winGame();
+
+    const el=Math.floor((Date.now()-startTime)/1000);
+    document.getElementById('timer').textContent=`⏱ ${String(Math.floor(el/60)).padStart(2,'0')}:${String(el%60).padStart(2,'0')}`;
+
+    const mmc=document.getElementById('minimap-container');
+    if(crafted.map)mmc.classList.remove('mm-hidden');
+    else if(!crafted.map)mmc.classList.add('mm-hidden');
+}
+
+function winGame(){
+    gameState='won';document.exitPointerLock();
+    const el=Math.floor((Date.now()-startTime)/1000);
+    document.getElementById('win-time').textContent=
+        `Время: ${Math.floor(el/60)} мин ${el%60} сек · Маркеров: ${nextMarkerNum-1} · Крафтов: ${Object.values(crafted).filter(Boolean).length}/3`;
+    const secEl=document.getElementById('win-secret');
+    if(secretPathFollowed){
+        secEl.textContent='🌟 Вы нашли тайную тропу маркеров!';secEl.style.display='block';
+    }else{secEl.style.display='none';}
+    document.getElementById('win-screen').style.display='flex';
+}
+
+let lastTime=performance.now();
+function loop(now){
+    const dt=Math.min(.05,(now-lastTime)/1000);lastTime=now;
+    update(dt);
+    if(gameState==='playing'||gameState==='won'){render();renderMinimap();}
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>

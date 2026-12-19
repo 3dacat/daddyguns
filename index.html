@@ -134,7 +134,7 @@ let gun = {
     baseScale: 1,
     baseRotation: new THREE.Euler(),
     basePosition: new THREE.Vector3(),
-    cameraDistance: 3 // Will be calculated dynamically
+    cameraDistance: 3
 };
 
 // AUDIO
@@ -154,7 +154,7 @@ function fitCameraToObject(camera, object, offset = 1.2) {
     const maxDim = Math.max(size.x, size.y, size.z);
     const fov = camera.fov * (Math.PI / 180);
     let cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2));
-    cameraZ *= offset; // Add some padding
+    cameraZ *= offset;
     
     camera.position.set(center.x, center.y, center.z + cameraZ);
     camera.lookAt(center);
@@ -203,9 +203,10 @@ async function loadAssets() {
         gun.model.position.sub(center);
         gun.model.scale.set(scale, scale, scale);
         
-        // === ROTATE 90° LEFT (around Y axis) + slight tilt up ===
-        // -PI/2 = 90° counter-clockwise (left)
-        gun.baseRotation.set(0.1, -Math.PI / 2, 0); // Slight X tilt up, 90° Y left
+        // === ROTATE 35° LEFT (around Y axis) + slight tilt up ===
+        // 35 degrees = 35 * PI / 180 ≈ 0.61 radians
+        const angleRad = 35 * Math.PI / 180;
+        gun.baseRotation.set(0.1, -angleRad, 0); // Slight X tilt up, 35° Y left
         gun.model.rotation.copy(gun.baseRotation);
         
         // Setup offscreen renderer
@@ -498,11 +499,11 @@ function drawGun(){
         gun.model.position.x += bobX;
         gun.model.position.y += bobY + recoilY;
 
-        // Render with auto-fitted camera (no manual positioning needed!)
+        // Render with auto-fitted camera
         gun.renderer.render(gun.scene, gun.camera);
         
-        // Draw to screen - bottom right, properly sized
-        const gunSize = Math.min(screenW, screenH) * 0.45;
+        // Draw to screen - INCREASED SIZE (2x larger)
+        const gunSize = Math.min(screenW, screenH) * 0.9; // Было 0.45, теперь 0.9 (в 2 раза больше)
         const offsetX = screenW * 0.28;
         const offsetY = screenH * 0.12;
         

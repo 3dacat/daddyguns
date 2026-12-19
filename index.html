@@ -1,10 +1,3 @@
-Вот обновлённая версия с учётом всех правок:
-
-1.  **Пистолет:** Повёрнут на **30° вправо** и опущен ниже.
-2.  **Метки (Маркеры):** Теперь корректно скрываются за стенами (проверка через Z-буфер).
-3.  **Следы от пуль:** Видны **только** на той стороне стены, в которую стреляли (добавлена проверка нормали стены).
-
-```html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -210,10 +203,10 @@ async function loadAssets() {
         gun.model.position.sub(center);
         gun.model.scale.set(scale, scale, scale);
         
-        // === ROTATE 30° RIGHT (around Y axis) + tilt down ===
-        // 30 degrees right = -30 * PI / 180
-        const angleRad = -30 * Math.PI / 180; 
-        gun.baseRotation.set(-0.1, angleRad, 0); // Slight X tilt down (-0.1), 30° Y right
+        // === ROTATE 40° RIGHT (around Y axis) + tilt down ===
+        // 40 degrees right = -40 * PI / 180 ≈ -0.698 radians
+        const angleRad = -40 * Math.PI / 180; 
+        gun.baseRotation.set(-0.1, angleRad, 0); // Slight X tilt down (-0.1), 40° Y right
         gun.model.rotation.copy(gun.baseRotation);
         
         // Setup offscreen renderer
@@ -339,7 +332,7 @@ function canMove(x,y){return!isWall(x-PLAYER_R,y-PLAYER_R)&&!isWall(x+PLAYER_R,y
 function castRay(angle){
     const sin=Math.sin(angle),cos=Math.cos(angle);
     let vDist=Infinity,hDist=Infinity,vHitX=0,hHitX=0,vSide=0,hSide=1;
-    let vMapX=0, vMapY=0, hMapX=0, hMapY=0; // Store map coords for normal check
+    let vMapX=0, vMapY=0, hMapX=0, hMapY=0; 
 
     // Vertical intersections (X-side walls)
     {const r=cos>0,xS=r?1:-1,fX=r?Math.floor(player.x)+1:Math.floor(player.x);
@@ -408,18 +401,14 @@ function render(){
         const dx = (d.x + d.offsetX) - player.x;
         const dy = (d.y + d.offsetY) - player.y;
         
-        // Check visibility: Dot product of view vector and wall normal must be negative (facing player)
-        // Wall normal is stored in d.normalX, d.normalY
-        // View vector is roughly (dx, dy) normalized, but simple dot product works for culling
+        // Backface culling: We see the decal only if we are on the side the wall normal points to.
+        // Wall normal N points OUTWARD from the wall.
+        // Vector from Wall to Player is P-D = (-dx, -dy).
+        // Dot product (P-D) . N > 0 means we are in front of the wall.
+        // (-dx)*Nx + (-dy)*Ny > 0  =>  -(dx*Nx + dy*Ny) > 0  =>  dx*Nx + dy*Ny < 0
+        
         const dot = dx * d.normalX + dy * d.normalY;
-        
-        // If dot > 0, the wall is facing away from the decal (or we are behind it)
-        // Actually, simpler logic: The decal is on a wall with Normal N.
-        // We see it if the vector from Decal to Player (P-D) has a positive dot with N.
-        // (P-D) . N > 0  =>  -(D-P) . N > 0  => (D-P) . N < 0.
-        // D-P is (dx, dy). So we need dx*nx + dy*ny < 0.
-        
-        if (dot >= 0) continue; // Backface culling for decals
+        if (dot >= 0) continue; // Cull back-facing decals
 
         sprites.push({type:'decal', dist:Math.hypot(dx,dy), angle:Math.atan2(dy,dx)-player.angle, zOffset: d.z});
     }
@@ -449,7 +438,6 @@ function render(){
         if(screenXIdx < 0 || screenXIdx >= nR) continue;
 
         // Z-Buffer Check for Markers and Items (hide behind walls)
-        // Decals are already drawn on walls, but we check Z anyway to be safe or if they float
         if(sp.type !== 'decal' && cd > zBuf[screenXIdx]) continue;
 
         if(sp.type === 'decal'){
@@ -926,4 +914,3 @@ requestAnimationFrame(loop);
 </script>
 </body>
 </html>
-```

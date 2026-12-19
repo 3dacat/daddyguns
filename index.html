@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>☀ SOLAR MAZE: SWORD</title>
+<title>☀ SOLAR MAZE: REVOLVER</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#000;overflow:hidden;font-family:'Segoe UI',Tahoma,sans-serif;color:#5a4e3c;user-select:none}
@@ -22,9 +22,11 @@ canvas{display:block;position:absolute;top:0;left:0}
 .craft-btn:hover:not(:disabled){background:#d4763a;color:#fff;border-color:#d4763a}
 .craft-btn:disabled{opacity:0.3;cursor:default}
 .craft-btn.crafted{border-color:#5aaa5a;color:#5aaa5a;opacity:0.6}
-#weapon-hud{position:absolute;bottom:30px;right:30px;text-align:right;font-family:'Courier New',monospace;color:#4a3b2a}
-#weapon-name{font-size:18px;font-weight:bold;color:#d4763a;line-height:1}
-#weapon-status{font-size:12px;color:#8a7b65;margin-top:4px}
+#ammo-hud{position:absolute;bottom:30px;right:30px;text-align:right;font-family:'Courier New',monospace;color:#4a3b2a}
+#ammo-count{font-size:32px;font-weight:bold;color:#d4763a;line-height:1}
+#mag-count{font-size:14px;color:#8a7b65;margin-top:4px}
+.reload-hint{font-size:10px;color:#b8a88a;opacity:0;transition:opacity 0.3s}
+.reload-hint.visible{opacity:1}
 .screen-overlay{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,248,235,0.97);z-index:100;pointer-events:all}
 #start-screen h1{font-size:46px;color:#d4763a;text-shadow:0 2px 15px rgba(212,118,58,0.3);margin-bottom:10px;letter-spacing:4px;font-weight:300}
 #start-screen .sub{color:#b8a88a;font-size:14px;margin-bottom:40px;letter-spacing:3px;font-weight:300}
@@ -55,9 +57,10 @@ canvas{display:block;position:absolute;top:0;left:0}
   <div style="margin-top:4px;font-size:12px;color:#b8a88a" id="timer">⏱ 00:00</div>
  </div>
  <div id="minimap-container" class="mm-hidden"><canvas id="minimap" width="160" height="160"></canvas></div>
- <div id="weapon-hud">
-  <div id="weapon-name">МЕЧ</div>
-  <div id="weapon-status">[ЛКМ] УДАР</div>
+ <div id="ammo-hud">
+  <div id="ammo-count">07</div>
+  <div id="mag-count">БАРАБАН: 1/1</div>
+  <div class="reload-hint" id="reload-hint">[ПКМ] ПЕРЕЗАРЯДИТЬ</div>
  </div>
  <div id="craft-panel">
   <div style="margin-bottom:4px;color:#6b5d4a;font-weight:600;letter-spacing:2px">⚒ КРАФТ [C]</div>
@@ -65,7 +68,7 @@ canvas{display:block;position:absolute;top:0;left:0}
   <div class="craft-row"><button class="craft-btn" id="craft-map" disabled>📜×3 + 🔩×2 → Карта</button></div>
   <div class="craft-row"><button class="craft-btn" id="craft-beacon" disabled>🔩×3 + 🧭 → Маяк</button></div>
  </div>
- <div id="hud-bottom">WASD — движение · ЛКМ — удар мечом · E/F/C — действия</div>
+ <div id="hud-bottom">WASD — движение · ЛКМ — огонь · ПКМ — перезарядка · E/F/C — действия</div>
  <div id="msg"></div>
 </div>
 
@@ -74,8 +77,8 @@ canvas{display:block;position:absolute;top:0;left:0}
  <div class="sub">ПУТЬ СКВОЗЬ ТИШИНУ</div>
  <div class="lore">
   Солнечный лабиринт из светлого камня.<br>
-  У вас есть <b style="color:#d4763a">стилизованый меч</b> в духе PS1.<br>
-  Используйте его для ближнего боя и оставления меток.<br><br>
+  У вас есть <b style="color:#d4763a">револьвер</b>. Один барабан. Семь пуль.<br>
+  Используйте их мудро или оставляйте метки на стенах.<br><br>
   Собирайте ресурсы, крафтите полезные вещи.<br>
   Ищите <b style="color:#5aaa5a">зелёный выход</b>.
  </div>
@@ -99,7 +102,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const MAP_W=31,MAP_H=31,MAX_MARKERS_START=10;
 const MOVE_SPEED=3.2,ROT_SPEED=2.5,MOUSE_SENS=0.002,PLAYER_R=0.2;
 const FOV=Math.PI/3,HALF_FOV=FOV/2,MAX_DEPTH=22,PICKUP_DIST=1.6;
-const SWING_TIME = 400; // ms for sword swing animation
+const MAX_AMMO = 7;
+const MAX_MAGS = 1; 
+const RELOAD_TIME = 1500; 
 
 // ===================== STATE =====================
 let map=[],placedMarkers=[],pickupMarkers=[],items=[],decals=[];
@@ -112,11 +117,15 @@ let gameState='menu',startTime=0,msgTimeout=null;
 let screenW,screenH;
 let secretPathFollowed=false; 
 
-// WEAPON STATE (SWORD)
-let weapon = {
-    swinging: false,
-    swingTimer: 0,
-    swingProgress: 0, // 0 to 1
+// GUN STATE
+let gun = {
+    ammo: MAX_AMMO,
+    mags: MAX_MAGS,
+    reloading: false,
+    reloadTimer: 0,
+    recoil: 0,
+    spin: 0,
+    flash: 0,
     model: null,
     use3D: false,
     scene: null,
@@ -124,11 +133,12 @@ let weapon = {
     renderer: null,
     baseScale: 1,
     baseRotation: new THREE.Euler(),
+    basePosition: new THREE.Vector3(),
     cameraDistance: 3
 };
 
 // AUDIO
-let audioCtx, swingBuffer;
+let audioCtx, shotBuffer;
 
 const canvas=document.getElementById('game');
 const ctx=canvas.getContext('2d');
@@ -158,75 +168,81 @@ async function loadAssets() {
     let modelLoaded = false;
     let audioLoaded = false;
 
-    // 1. Try Load Audio (reuse shot.mp3 as swing sound or find a new one)
+    // 1. Try Load Audio
     try {
-        const audioResp = await fetch('shot.mp3'); // Reusing existing sound for now
+        const audioResp = await fetch('shot.mp3');
         if(audioResp.ok) {
             const arrayBuf = await audioResp.arrayBuffer();
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            swingBuffer = await audioCtx.decodeAudioData(arrayBuf);
+            shotBuffer = await audioCtx.decodeAudioData(arrayBuf);
             audioLoaded = true;
             console.log("Audio loaded");
         }
     } catch (e) { console.warn("Audio load failed, using silent mode", e); }
 
-    // 2. Try Load 3D Model (axe_stylized_psxps1.glb)
+    // 2. Try Load 3D Model
     try {
         const loader = new GLTFLoader();
         const gltf = await new Promise((resolve, reject) => {
-            loader.load('axe_stylized_psxps1.glb', resolve, undefined, reject);
+            loader.load('game_ready_revolver.glb', resolve, undefined, reject);
         });
         
-        weapon.model = gltf.scene;
+        gun.model = gltf.scene;
         
         // === FIX MODEL ORIENTATION & SCALE ===
-        const box = new THREE.Box3().setFromObject(weapon.model);
+        const box = new THREE.Box3().setFromObject(gun.model);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
         
         // Normalize scale
         const maxDim = Math.max(size.x, size.y, size.z);
         const scale = 1.0 / maxDim;
-        weapon.baseScale = scale;
+        gun.baseScale = scale;
         
         // Center the model
-        weapon.model.position.sub(center);
-        weapon.model.scale.set(scale, scale, scale);
+        gun.model.position.sub(center);
+        gun.model.scale.set(scale, scale, scale);
         
-        // === ROTATE FOR RIGHT HAND HOLD ===
-        // Adjust based on how the axe/sword is modeled. 
-        // Usually need to rotate so handle points down/back and blade forward.
-        // Let's try -90 deg X (lay flat) and some Y rotation.
-        weapon.baseRotation.set(-Math.PI / 2, Math.PI / 4, 0); 
-        weapon.model.rotation.copy(weapon.baseRotation);
+        // === ROTATE 40° RIGHT (around Y axis) + tilt down ===
+        // 40 degrees right = -40 * PI / 180 ≈ -0.698 radians
+        const angleRad = -40 * Math.PI / 180; 
+        gun.baseRotation.set(-0.1, angleRad, 0); // Slight X tilt down (-0.1), 40° Y right
+        gun.model.rotation.copy(gun.baseRotation);
         
         // Setup offscreen renderer
-        weapon.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-        weapon.renderer.setSize(512, 512); 
-        weapon.renderer.setClearColor(0x000000, 0);
-        weapon.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        gun.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        gun.renderer.setSize(512, 512); 
+        gun.renderer.setClearColor(0x000000, 0);
+        gun.renderer.outputColorSpace = THREE.SRGBColorSpace;
         
-        weapon.scene = new THREE.Scene();
+        gun.scene = new THREE.Scene();
         
-        // Lighting suitable for PSX style (slightly harsher)
-        const ambLight = new THREE.AmbientLight(0xffffff, 0.6);
-        const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.2);
+        // Better lighting
+        const ambLight = new THREE.AmbientLight(0xffffff, 0.7);
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.3);
         dirLight1.position.set(5, 10, 7);
-        weapon.scene.add(ambLight, dirLight1);
-        weapon.scene.add(weapon.model);
+        const dirLight2 = new THREE.DirectionalLight(0xffeedd, 0.6);
+        dirLight2.position.set(-5, 5, -5);
+        gun.scene.add(ambLight, dirLight1, dirLight2);
+        gun.scene.add(gun.model);
 
-        weapon.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+        gun.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
         
         // === AUTO-FIT CAMERA TO MODEL ===
-        weapon.cameraDistance = fitCameraToObject(weapon.camera, weapon.model, 1.8);
+        gun.cameraDistance = fitCameraToObject(gun.camera, gun.model, 1.5);
         
         modelLoaded = true;
-        console.log("Sword Model loaded");
+        console.log("3D Model loaded, camera fitted at distance:", gun.cameraDistance.toFixed(2));
     } catch (e) { 
-        console.warn("Sword Model load failed, using procedural fallback", e); 
+        console.warn("3D Model load failed, using procedural fallback", e); 
     }
 
-    weapon.use3D = modelLoaded;
+    gun.use3D = modelLoaded;
+    if(!modelLoaded && !audioLoaded) {
+        showMessage("РЕСУРСЫ НЕ НАЙДЕНЫ\nИСПОЛЬЗУЕТСЯ ЗАГЛУШКА", 4000);
+    } else if (!modelLoaded) {
+        showMessage("3D МОДЕЛЬ НЕ НАЙДЕНА\nИСПОЛЬЗУЕТСЯ ЗАГЛУШКА", 3000);
+    }
 }
 
 // ===================== MAZE & GENERATION =====================
@@ -257,8 +273,10 @@ function generateMaze(){
     crafted={compass:false,map:false,beacon:false};
     secretPathFollowed=false;
     
-    weapon.swinging = false;
-    updateWeaponHUD();
+    gun.ammo = MAX_AMMO;
+    gun.mags = MAX_MAGS;
+    gun.reloading = false;
+    updateAmmoHUD();
 
     const path=bfsPath({x:1,y:1},{x:exitPos.x,y:exitPos.y});
     if(path){
@@ -316,6 +334,7 @@ function castRay(angle){
     let vDist=Infinity,hDist=Infinity,vHitX=0,hHitX=0,vSide=0,hSide=1;
     let vMapX=0, vMapY=0, hMapX=0, hMapY=0; 
 
+    // Vertical intersections (X-side walls)
     {const r=cos>0,xS=r?1:-1,fX=r?Math.floor(player.x)+1:Math.floor(player.x);
      let cx=fX,cy=player.y+(fX-player.x)*sin/cos;
      for(let i=0;i<60;i++){const mx=r?Math.floor(cx):Math.floor(cx)-1,my=Math.floor(cy);
@@ -323,6 +342,7 @@ function castRay(angle){
           vDist=Math.hypot(cx-player.x,cy-player.y);vHitX=cy%1;vMapX=mx;vMapY=my;break;}
       cx+=xS;cy+=xS*sin/cos;}}
       
+    // Horizontal intersections (Y-side walls)
     {const d=sin>0,yS=d?1:-1,fY=d?Math.floor(player.y)+1:Math.floor(player.y);
      let cx=player.x+(fY-player.y)*cos/sin,cy=fY;
      for(let i=0;i<60;i++){const mx=Math.floor(cx),my=d?Math.floor(cy):Math.floor(cy)-1;
@@ -375,11 +395,21 @@ function render(){
     // SPRITES
     const sprites=[];
     
+    // Add Decals with Normal info
     for(const d of decals){
+        // Calculate vector from player to decal
         const dx = (d.x + d.offsetX) - player.x;
         const dy = (d.y + d.offsetY) - player.y;
+        
+        // Backface culling: We see the decal only if we are on the side the wall normal points to.
+        // Wall normal N points OUTWARD from the wall.
+        // Vector from Wall to Player is P-D = (-dx, -dy).
+        // Dot product (P-D) . N > 0 means we are in front of the wall.
+        // (-dx)*Nx + (-dy)*Ny > 0  =>  -(dx*Nx + dy*Ny) > 0  =>  dx*Nx + dy*Ny < 0
+        
         const dot = dx * d.normalX + dy * d.normalY;
-        if (dot >= 0) continue;
+        if (dot >= 0) continue; // Cull back-facing decals
+
         sprites.push({type:'decal', dist:Math.hypot(dx,dy), angle:Math.atan2(dy,dx)-player.angle, zOffset: d.z});
     }
 
@@ -403,9 +433,11 @@ function render(){
         const sH=Math.min(screenH,screenH/cd*0.4),sTop=(screenH-sH)/2+sH*0.3;
         const fT=Math.min(1,cd/MAX_DEPTH);
         
+        // Screen X index for Z-buffer check
         const screenXIdx = Math.floor(sx);
         if(screenXIdx < 0 || screenXIdx >= nR) continue;
 
+        // Z-Buffer Check for Markers and Items (hide behind walls)
         if(sp.type !== 'decal' && cd > zBuf[screenXIdx]) continue;
 
         if(sp.type === 'decal'){
@@ -462,76 +494,103 @@ function render(){
     vig.addColorStop(0,'rgba(255,248,230,0)');vig.addColorStop(1,'rgba(200,180,140,0.15)');
     ctx.fillStyle=vig;ctx.fillRect(0,0,screenW,screenH);
 
-    drawWeapon();
+    drawGun();
 }
 
-function drawWeapon(){
+function drawGun(){
     const cx = screenW/2;
     const cy = screenH;
     
-    if(weapon.use3D && weapon.model && weapon.renderer) {
+    if(gun.use3D && gun.model && gun.renderer) {
         // === 3D RENDER PATH ===
+        const recoilY = gun.recoil * 0.2;
         const bobX = Math.sin(Date.now() * 0.005) * 0.015; 
         const bobY = Math.abs(Math.sin(Date.now() * 0.01)) * 0.015;
         
-        weapon.model.rotation.copy(weapon.baseRotation);
-        weapon.model.position.set(0, 0, 0);
-        weapon.model.scale.set(weapon.baseScale, weapon.baseScale, weapon.baseScale);
+        gun.model.rotation.copy(gun.baseRotation);
+        gun.model.position.set(0, 0, 0);
+        gun.model.scale.set(gun.baseScale, gun.baseScale, gun.baseScale);
         
-        // Swing Animation Logic
-        if(weapon.swinging){
-            const t = weapon.swingProgress;
-            // Arc motion: rotate around Z (swing plane) and slight Y/X tilt
-            // Start at rest, go up/back, then slash down/forward
-            
-            // Simple swing arc: sin wave for rotation
-            const swingAngle = Math.sin(t * Math.PI) * 1.5; // 1.5 rad swing amplitude
-            
-            weapon.model.rotation.z -= swingAngle; 
-            weapon.model.rotation.x += swingAngle * 0.5;
-            
-            // Move forward during swing peak
-            weapon.model.position.z -= Math.sin(t * Math.PI) * 0.5;
-            weapon.model.position.y += Math.sin(t * Math.PI) * 0.2;
+        if(gun.reloading){
+            const progress = 1 - (gun.reloadTimer / RELOAD_TIME);
+            const spinSpeed = Math.sin(progress * Math.PI);
+            gun.model.rotation.z += spinSpeed * Math.PI * 2;
+            gun.model.rotation.x += spinSpeed * 0.3;
+            gun.model.position.y -= spinSpeed * 0.2;
+        } else {
+            gun.model.position.z -= gun.recoil * 0.15;
+            gun.model.rotation.x += gun.recoil * 0.2;
         }
 
-        // Idle bobbing
-        weapon.model.position.x += bobX;
-        weapon.model.position.y += bobY;
+        gun.model.position.x += bobX;
+        gun.model.position.y += bobY + recoilY;
 
-        weapon.renderer.render(weapon.scene, weapon.camera);
+        gun.renderer.render(gun.scene, gun.camera);
         
-        // Draw to screen
-        const gunSize = Math.min(screenW, screenH) * 0.8; 
-        const offsetX = screenW * 0.25;
-        const offsetY = screenH * 0.05; 
+        // Draw to screen - LOWERED position
+        const gunSize = Math.min(screenW, screenH) * 0.9; 
+        const offsetX = screenW * 0.28;
+        const offsetY = screenH * 0.05; // Lowered from 0.12 to 0.05
         
         ctx.drawImage(
-            weapon.renderer.domElement, 
+            gun.renderer.domElement, 
             cx + offsetX - gunSize/2, 
             cy - offsetY - gunSize, 
             gunSize, 
             gunSize
         );
 
+        if(gun.flash > 0){
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const mX = cx + offsetX;
+            const mY = cy - offsetY - gunSize * 0.65;
+            
+            const grad = ctx.createRadialGradient(mX, mY, 5, mX, mY, 70 * gun.flash);
+            grad.addColorStop(0, 'rgba(255, 255, 200, 0.9)');
+            grad.addColorStop(0.5, 'rgba(255, 160, 50, 0.5)');
+            grad.addColorStop(1, 'rgba(255, 100, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.arc(mX, mY, 90 * gun.flash, 0, Math.PI*2); ctx.fill();
+            ctx.restore();
+        }
+
     } else {
-        // === PROCEDURAL FALLBACK (PIXEL ART SWORD) ===
-        const recoilY = weapon.swinging ? Math.sin(weapon.swingProgress * Math.PI) * 50 : 0;
-        const recoilRot = weapon.swinging ? Math.sin(weapon.swingProgress * Math.PI) * 0.8 : 0;
+        // === PROCEDURAL FALLBACK ===
+        const recoilY = gun.recoil * 40;
+        const recoilX = (Math.random()-0.5) * gun.recoil * 10;
         
         ctx.save();
-        ctx.translate(cx + screenW*0.25, cy - 100 + recoilY);
-        ctx.rotate(recoilRot - 0.5); // Base tilt
+        ctx.translate(cx + screenW*0.25 + recoilX, cy - 100 + recoilY); // Lowered fallback too
         
-        // Pixel art sword shape
-        ctx.fillStyle = '#888';
-        ctx.fillRect(-5, -150, 10, 120); // Blade
-        ctx.fillStyle = '#aaa';
-        ctx.fillRect(-2, -150, 4, 120); // Highlight
+        if(gun.reloading){
+            const progress = 1 - (gun.reloadTimer / RELOAD_TIME);
+            const spin = Math.sin(progress * Math.PI) * Math.PI * 2;
+            ctx.rotate(spin);
+        }
+
+        if(gun.flash > 0){
+            ctx.globalCompositeOperation = 'lighter';
+            const grad = ctx.createRadialGradient(0, -100, 5, 0, -100, 60 * gun.flash);
+            grad.addColorStop(0, 'rgba(255, 255, 200, 0.9)');
+            grad.addColorStop(1, 'rgba(255, 100, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.arc(0, -120, 80 * gun.flash, 0, Math.PI*2); ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+        }
+
+        ctx.fillStyle = '#444';
+        ctx.fillRect(-15, -120, 30, 120);
+        ctx.fillStyle = '#666';
+        ctx.fillRect(-10, -120, 5, 120);
+        ctx.fillStyle = '#333';
+        ctx.beginPath(); ctx.arc(0, 0, 35, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#555';
+        ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI*2); ctx.fill();
         ctx.fillStyle = '#5c4033';
-        ctx.fillRect(-8, -30, 16, 40); // Hilt
-        ctx.fillStyle = '#d4af37';
-        ctx.fillRect(-12, -30, 24, 6); // Guard
+        ctx.beginPath();
+        ctx.moveTo(-20, 20); ctx.lineTo(20, 20); ctx.lineTo(25, 150); ctx.lineTo(-25, 150);
+        ctx.fill();
         
         ctx.restore();
     }
@@ -601,9 +660,11 @@ document.addEventListener('mousemove',e=>{if(gameState==='playing'&&document.poi
 
 document.addEventListener('mousedown', e => {
     if(gameState !== 'playing' || document.pointerLockElement !== canvas) return;
-    if(e.button === 0) swingSword(); 
+    if(e.button === 0) shoot(); 
+    if(e.button === 2) reload(); 
 });
 
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('click',()=>{if(gameState==='playing')canvas.requestPointerLock();});
 document.getElementById('start-btn').addEventListener('click', async () => {
     await loadAssets();
@@ -614,7 +675,7 @@ document.getElementById('craft-compass').addEventListener('click',()=>doCraft('c
 document.getElementById('craft-map').addEventListener('click',()=>doCraft('map'));
 document.getElementById('craft-beacon').addEventListener('click',()=>doCraft('beacon'));
 
-// ===================== WEAPON LOGIC =====================
+// ===================== GUN LOGIC =====================
 function playSound(buffer) {
     if (!audioCtx || !buffer) return;
     if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -624,27 +685,38 @@ function playSound(buffer) {
     source.start(0);
 }
 
-function updateWeaponHUD(){
-    const nameEl = document.getElementById('weapon-name');
-    const statusEl = document.getElementById('weapon-status');
+function updateAmmoHUD(){
+    const ammoEl = document.getElementById('ammo-count');
+    const magEl = document.getElementById('mag-count');
+    const hintEl = document.getElementById('reload-hint');
     
-    nameEl.textContent = "МЕЧ";
-    statusEl.textContent = weapon.swinging ? "УДАР..." : "[ЛКМ] УДАР";
-    statusEl.style.color = weapon.swinging ? '#cc3333' : '#8a7b65';
+    ammoEl.textContent = String(gun.ammo).padStart(2,'0');
+    magEl.textContent = `БАРАБАН: ${gun.mags}/${MAX_MAGS}`;
+    
+    if(gun.ammo === 0 && gun.mags > 0){
+        hintEl.classList.add('visible');
+        ammoEl.style.color = '#cc3333';
+    } else {
+        hintEl.classList.remove('visible');
+        ammoEl.style.color = '#d4763a';
+    }
 }
 
-function swingSword(){
-    if(weapon.swinging) return;
+function shoot(){
+    if(gun.reloading) return;
+    if(gun.ammo <= 0){
+        showMessage('ПУСТО! [ПКМ]', 1000);
+        return;
+    }
     
-    weapon.swinging = true;
-    weapon.swingTimer = SWING_TIME;
-    weapon.swingProgress = 0;
-    playSound(swingBuffer);
-    updateWeaponHUD();
+    gun.ammo--;
+    gun.recoil = 1.0;
+    gun.flash = 1.0;
+    playSound(shotBuffer);
+    updateAmmoHUD();
     
-    // Check for wall hit immediately for decal
     const hit = castRay(player.angle);
-    if(hit.dist < 1.5){ // Close range only for sword
+    if(hit.dist < MAX_DEPTH){
         const hitX = player.x + Math.cos(player.angle) * hit.dist;
         const hitY = player.y + Math.sin(player.angle) * hit.dist;
         const pullBack = 0.01;
@@ -658,22 +730,38 @@ function swingSword(){
             offsetX: (decalX % 1),
             offsetY: (decalY % 1),
             z: scatter,
-            normalX: hit.normalX,
+            normalX: hit.normalX, // Store wall normal
             normalY: hit.normalY
         });
         if(decals.length > 100) decals.shift();
     }
 }
 
-function updateWeapon(dt){
-    if(weapon.swinging){
-        weapon.swingTimer -= dt * 1000;
-        weapon.swingProgress = 1 - (weapon.swingTimer / SWING_TIME);
-        
-        if(weapon.swingTimer <= 0){
-            weapon.swinging = false;
-            weapon.swingProgress = 0;
-            updateWeaponHUD();
+function reload(){
+    if(gun.reloading) return;
+    if(gun.ammo === MAX_AMMO) return;
+    if(gun.mags <= 0){
+        showMessage('ПАТРОНЫ ЗАКОНЧИЛИСЬ', 1500);
+        return;
+    }
+    
+    gun.reloading = true;
+    gun.reloadTimer = RELOAD_TIME;
+    showMessage('ПЕРЕЗАРЯДКА...', RELOAD_TIME);
+}
+
+function updateGun(dt){
+    if(gun.recoil > 0) gun.recoil = Math.max(0, gun.recoil - dt * 8);
+    if(gun.flash > 0) gun.flash = Math.max(0, gun.flash - dt * 15);
+    
+    if(gun.reloading){
+        gun.reloadTimer -= dt * 1000;
+        if(gun.reloadTimer <= 0){
+            gun.reloading = false;
+            gun.mags--;
+            gun.ammo = MAX_AMMO;
+            updateAmmoHUD();
+            showMessage('ГОТОВ', 1000);
         }
     }
 }
@@ -717,7 +805,7 @@ function startGame(){
     document.getElementById('start-screen').style.display='none';
     generateMaze();gameState='playing';startTime=Date.now();
     updateHUD();canvas.requestPointerLock();
-    showMessage('ОДИН УДАР. ОДИН ШАНС.',4500);
+    showMessage('ОДИН БАРАБАН. СЕМЬ ПУЛЬ.',4500);
 }
 
 function placeMarker(){
@@ -773,7 +861,7 @@ function showMessage(text,dur){
 // ===================== UPDATE LOOP =====================
 function update(dt){
     if(gameState!=='playing')return;
-    updateWeapon(dt);
+    updateGun(dt);
 
     if(keys['ArrowLeft'])player.angle-=ROT_SPEED*dt;
     if(keys['ArrowRight'])player.angle+=ROT_SPEED*dt;

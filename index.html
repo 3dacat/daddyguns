@@ -1,3 +1,10 @@
+Вот обновлённая версия с учётом всех правок:
+
+1.  **Пистолет:** Повёрнут на **30° вправо** и опущен ниже.
+2.  **Метки (Маркеры):** Теперь корректно скрываются за стенами (проверка через Z-буфер).
+3.  **Следы от пуль:** Видны **только** на той стороне стены, в которую стреляли (добавлена проверка нормали стены).
+
+```html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -203,10 +210,10 @@ async function loadAssets() {
         gun.model.position.sub(center);
         gun.model.scale.set(scale, scale, scale);
         
-        // === ROTATE 35° LEFT (around Y axis) + slight tilt up ===
-        // 35 degrees = 35 * PI / 180 ≈ 0.61 radians
-        const angleRad = 35 * Math.PI / 180;
-        gun.baseRotation.set(0.1, -angleRad, 0); // Slight X tilt up, 35° Y left
+        // === ROTATE 30° RIGHT (around Y axis) + tilt down ===
+        // 30 degrees right = -30 * PI / 180
+        const angleRad = -30 * Math.PI / 180; 
+        gun.baseRotation.set(-0.1, angleRad, 0); // Slight X tilt down (-0.1), 30° Y right
         gun.model.rotation.copy(gun.baseRotation);
         
         // Setup offscreen renderer
@@ -332,17 +339,26 @@ function canMove(x,y){return!isWall(x-PLAYER_R,y-PLAYER_R)&&!isWall(x+PLAYER_R,y
 function castRay(angle){
     const sin=Math.sin(angle),cos=Math.cos(angle);
     let vDist=Infinity,hDist=Infinity,vHitX=0,hHitX=0,vSide=0,hSide=1;
+    let vMapX=0, vMapY=0, hMapX=0, hMapY=0; // Store map coords for normal check
+
+    // Vertical intersections (X-side walls)
     {const r=cos>0,xS=r?1:-1,fX=r?Math.floor(player.x)+1:Math.floor(player.x);
      let cx=fX,cy=player.y+(fX-player.x)*sin/cos;
      for(let i=0;i<60;i++){const mx=r?Math.floor(cx):Math.floor(cx)-1,my=Math.floor(cy);
-      if(mx<0||mx>=MAP_W||my<0||my>=MAP_H)break;if(map[my][mx]===1){vDist=Math.hypot(cx-player.x,cy-player.y);vHitX=cy%1;break;}
+      if(mx<0||mx>=MAP_W||my<0||my>=MAP_H)break;if(map[my][mx]===1){
+          vDist=Math.hypot(cx-player.x,cy-player.y);vHitX=cy%1;vMapX=mx;vMapY=my;break;}
       cx+=xS;cy+=xS*sin/cos;}}
+      
+    // Horizontal intersections (Y-side walls)
     {const d=sin>0,yS=d?1:-1,fY=d?Math.floor(player.y)+1:Math.floor(player.y);
      let cx=player.x+(fY-player.y)*cos/sin,cy=fY;
      for(let i=0;i<60;i++){const mx=Math.floor(cx),my=d?Math.floor(cy):Math.floor(cy)-1;
-      if(mx<0||mx>=MAP_W||my<0||my>=MAP_H)break;if(map[my][mx]===1){hDist=Math.hypot(cx-player.x,cy-player.y);hHitX=cx%1;break;}
+      if(mx<0||mx>=MAP_W||my<0||my>=MAP_H)break;if(map[my][mx]===1){
+          hDist=Math.hypot(cx-player.x,cy-player.y);hHitX=cx%1;hMapX=mx;hMapY=my;break;}
       cx+=yS*cos/sin;cy+=yS;}}
-    return vDist<hDist?{dist:vDist,side:vSide,hitX:vHitX}:{dist:hDist,side:hSide,hitX:hHitX};
+
+    if(vDist<hDist) return {dist:vDist, side:vSide, hitX:vHitX, mapX:vMapX, mapY:vMapY, normalX: cos>0?-1:1, normalY: 0};
+    return {dist:hDist, side:hSide, hitX:hHitX, mapX:hMapX, mapY:hMapY, normalX: 0, normalY: sin>0?-1:1};
 }
 
 // ===================== RENDERING =====================
@@ -385,10 +401,29 @@ function render(){
 
     // SPRITES
     const sprites=[];
+    
+    // Add Decals with Normal info
     for(const d of decals){
-        const dx=d.x+d.offsetX-player.x, dy=d.y+d.offsetY-player.y;
+        // Calculate vector from player to decal
+        const dx = (d.x + d.offsetX) - player.x;
+        const dy = (d.y + d.offsetY) - player.y;
+        
+        // Check visibility: Dot product of view vector and wall normal must be negative (facing player)
+        // Wall normal is stored in d.normalX, d.normalY
+        // View vector is roughly (dx, dy) normalized, but simple dot product works for culling
+        const dot = dx * d.normalX + dy * d.normalY;
+        
+        // If dot > 0, the wall is facing away from the decal (or we are behind it)
+        // Actually, simpler logic: The decal is on a wall with Normal N.
+        // We see it if the vector from Decal to Player (P-D) has a positive dot with N.
+        // (P-D) . N > 0  =>  -(D-P) . N > 0  => (D-P) . N < 0.
+        // D-P is (dx, dy). So we need dx*nx + dy*ny < 0.
+        
+        if (dot >= 0) continue; // Backface culling for decals
+
         sprites.push({type:'decal', dist:Math.hypot(dx,dy), angle:Math.atan2(dy,dx)-player.angle, zOffset: d.z});
     }
+
     for(const m of placedMarkers){const dx=m.x+.5-player.x,dy=m.y+.5-player.y;
      sprites.push({type:'placed',num:m.num,dist:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)-player.angle});}
     for(const m of pickupMarkers){const dx=m.x+.5-player.x,dy=m.y+.5-player.y;
@@ -409,6 +444,14 @@ function render(){
         const sH=Math.min(screenH,screenH/cd*0.4),sTop=(screenH-sH)/2+sH*0.3;
         const fT=Math.min(1,cd/MAX_DEPTH);
         
+        // Screen X index for Z-buffer check
+        const screenXIdx = Math.floor(sx);
+        if(screenXIdx < 0 || screenXIdx >= nR) continue;
+
+        // Z-Buffer Check for Markers and Items (hide behind walls)
+        // Decals are already drawn on walls, but we check Z anyway to be safe or if they float
+        if(sp.type !== 'decal' && cd > zBuf[screenXIdx]) continue;
+
         if(sp.type === 'decal'){
             if(fT>0.9) continue;
             const size = Math.max(2, sH * 0.08);
@@ -471,12 +514,11 @@ function drawGun(){
     const cy = screenH;
     
     if(gun.use3D && gun.model && gun.renderer) {
-        // === 3D RENDER PATH (FIXED WITH AUTO-FIT) ===
+        // === 3D RENDER PATH ===
         const recoilY = gun.recoil * 0.2;
         const bobX = Math.sin(Date.now() * 0.005) * 0.015; 
         const bobY = Math.abs(Math.sin(Date.now() * 0.01)) * 0.015;
         
-        // Reset to base transform
         gun.model.rotation.copy(gun.baseRotation);
         gun.model.position.set(0, 0, 0);
         gun.model.scale.set(gun.baseScale, gun.baseScale, gun.baseScale);
@@ -484,28 +526,23 @@ function drawGun(){
         if(gun.reloading){
             const progress = 1 - (gun.reloadTimer / RELOAD_TIME);
             const spinSpeed = Math.sin(progress * Math.PI);
-            
-            // Revolver spin around Z axis
             gun.model.rotation.z += spinSpeed * Math.PI * 2;
             gun.model.rotation.x += spinSpeed * 0.3;
             gun.model.position.y -= spinSpeed * 0.2;
         } else {
-            // Recoil
             gun.model.position.z -= gun.recoil * 0.15;
             gun.model.rotation.x += gun.recoil * 0.2;
         }
 
-        // Slight idle movement
         gun.model.position.x += bobX;
         gun.model.position.y += bobY + recoilY;
 
-        // Render with auto-fitted camera
         gun.renderer.render(gun.scene, gun.camera);
         
-        // Draw to screen - INCREASED SIZE (2x larger)
-        const gunSize = Math.min(screenW, screenH) * 0.9; // Было 0.45, теперь 0.9 (в 2 раза больше)
+        // Draw to screen - LOWERED position
+        const gunSize = Math.min(screenW, screenH) * 0.9; 
         const offsetX = screenW * 0.28;
-        const offsetY = screenH * 0.12;
+        const offsetY = screenH * 0.05; // Lowered from 0.12 to 0.05
         
         ctx.drawImage(
             gun.renderer.domElement, 
@@ -515,7 +552,6 @@ function drawGun(){
             gunSize
         );
 
-        // Muzzle Flash
         if(gun.flash > 0){
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
@@ -537,7 +573,7 @@ function drawGun(){
         const recoilX = (Math.random()-0.5) * gun.recoil * 10;
         
         ctx.save();
-        ctx.translate(cx + screenW*0.25 + recoilX, cy - 150 + recoilY);
+        ctx.translate(cx + screenW*0.25 + recoilX, cy - 100 + recoilY); // Lowered fallback too
         
         if(gun.reloading){
             const progress = 1 - (gun.reloadTimer / RELOAD_TIME);
@@ -705,7 +741,9 @@ function shoot(){
             y: Math.floor(decalY),
             offsetX: (decalX % 1),
             offsetY: (decalY % 1),
-            z: scatter
+            z: scatter,
+            normalX: hit.normalX, // Store wall normal
+            normalY: hit.normalY
         });
         if(decals.length > 100) decals.shift();
     }
@@ -888,3 +926,4 @@ requestAnimationFrame(loop);
 </script>
 </body>
 </html>
+```
